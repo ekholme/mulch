@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ block "title" . }}{{ if and .Page (not .Page.IsHome) }}{{ .Page.Title }} · {{ end }}{{ .Site.Title }}{{ end }}</title>
+  <link rel="stylesheet" href="{{ .Site.BaseURL }}/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-title" href="{{ .Site.BaseURL }}/">{{ .Site.Title }}</a>
+  </header>
+  <main>
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer class="site-footer">
+    Built with <a href="https://github.com/ekholme/mulch">mulch</a>.
+  </footer>
+</body>
+</html>

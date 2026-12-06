@@ -1,0 +1,42 @@
+// Package markdown renders Obsidian-flavoured Markdown to HTML: CommonMark plus
+// GitHub extensions (tables, task lists, strikethrough, autolinks), footnotes,
+// and [[wikilinks]].
+package markdown
+
+import (
+	"bytes"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer/html"
+)
+
+var md = goldmark.New(
+	goldmark.WithExtensions(
+		extension.GFM,
+		extension.Footnote,
+		wikiLinkExtension{},
+	),
+	goldmark.WithParserOptions(
+		parser.WithAutoHeadingID(),
+	),
+	goldmark.WithRendererOptions(
+		// Notes are the author's own, and Obsidian notes often contain raw
+		// HTML, so pass it through rather than replacing it with comments.
+		html.WithUnsafe(),
+	),
+)
+
+// Render converts a Markdown body to HTML. Each [[wikilink]] is passed to
+// resolve, which may be nil (every link is then treated as broken).
+func Render(src []byte, resolve Resolver) (string, error) {
+	ctx := parser.NewContext()
+	ctx.Set(resolverKey, resolve)
+
+	var buf bytes.Buffer
+	if err := md.Convert(src, &buf, parser.WithContext(ctx)); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}

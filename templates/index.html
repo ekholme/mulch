@@ -1,0 +1,14 @@
+{{ define "main" }}
+{{ if .Page.Body }}
+<article class="content">
+  {{ .Page.Body }}
+</article>
+{{ end }}
+<section class="all-notes">
+  <h2>All notes</h2>
+  <ul>
+    {{ range .Pages }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>
+    {{ end }}
+  </ul>
+</section>
+{{ end }}

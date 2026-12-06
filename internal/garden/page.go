@@ -1,0 +1,170 @@
+// Package garden discovers a folder of Markdown notes and builds them into a
+// static digital garden.
+package garden
+
+import (
+	"html/template"
+	"io/fs"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Site is the site-wide data available to every template.
+type Site struct {
+	Title   string
+	BaseURL string // path prefix such as "/garden", or "" for the root
+}
+
+// Page is one Markdown note.
+type Page struct {
+	Source      string         // path relative to the content dir, e.g. "foo/Bar.md"
+	Slug        string         // e.g. "foo/bar"; "" for the home page
+	URL         string         // e.g. "/foo/bar/", including the base URL
+	Title       string         // frontmatter title, else the file name
+	Tags        []string       // frontmatter tags
+	Aliases     []string       // frontmatter aliases
+	Date        time.Time      // frontmatter date (zero if absent)
+	Draft       bool           // frontmatter draft
+	Frontmatter map[string]any // the raw frontmatter
+	Body        template.HTML  // rendered HTML
+	Links       []*Page        // pages this page links to (deduplicated)
+	Backlinks   []*Page        // pages that link to this page, sorted by title
+
+	raw []byte // Markdown body, frontmatter removed
+}
+
+// IsHome reports whether this page is the site's home page (content/index.md).
+func (p *Page) IsHome() bool { return p.Slug == "" }
+
+// OutputPath is where the page is written, relative to the output dir.
+func (p *Page) OutputPath() string {
+	return filepath.Join(filepath.FromSlash(p.Slug), "index.html")
+}
+
+// asset is a non-Markdown file in the content dir (e.g. an image), copied to
+// the output as-is.
+type asset struct {
+	Source string // path relative to the content dir
+	URL    string
+}
+
+var (
+	slugDrop    = regexp.MustCompile(`[^a-z0-9/-]+`)
+	slugDashes  = regexp.MustCompile(`-{2,}`)
+	slugSlashes = regexp.MustCompile(`/{2,}`)
+)
+
+// Slugify turns a note path (without extension) into a URL slug: lowercase,
+// spaces and '_' become '-', other characters outside [a-z0-9-/] are dropped,
+// and repeats are collapsed. Directory structure is kept.
+func Slugify(s string) string {
+	s = strings.ToLower(filepath.ToSlash(s))
+	s = strings.NewReplacer(" ", "-", "_", "-").Replace(s)
+	s = slugDrop.ReplaceAllString(s, "")
+	s = slugDashes.ReplaceAllString(s, "-")
+	s = slugSlashes.ReplaceAllString(s, "/")
+
+	parts := strings.Split(strings.Trim(s, "/"), "/")
+	for i, p := range parts {
+		parts[i] = strings.Trim(p, "-")
+	}
+	return strings.Trim(strings.Join(parts, "/"), "/")
+}
+
+// pageURL returns the pretty URL for a slug: "/foo/bar/", or "/" for "".
+func pageURL(baseURL, slug string) string {
+	if slug == "" {
+		return baseURL + "/"
+	}
+	return baseURL + "/" + slug + "/"
+}
+
+// assetURL returns the URL of a file copied verbatim from the content dir.
+func assetURL(baseURL, rel string) string {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return baseURL + "/" + strings.Join(parts, "/")
+}
+
+// skipName reports whether a file or directory should be ignored: dotfiles and
+// dot-directories such as .obsidian, .git and .trash.
+func skipName(name string) bool {
+	return strings.HasPrefix(name, ".") && name != "."
+}
+
+// discover walks contentDir and returns its notes and its other files.
+// Notes are returned sorted by source path, so builds are deterministic.
+func discover(contentDir string) (notes []string, assets []string, err error) {
+	err = filepath.WalkDir(contentDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if skipName(d.Name()) && p != contentDir {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(contentDir, p)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(filepath.Ext(p), ".md") {
+			notes = append(notes, rel)
+		} else {
+			assets = append(assets, rel)
+		}
+		return nil
+	})
+	sort.Strings(notes)
+	sort.Strings(assets)
+	return notes, assets, err
+}
+
+// loadPage reads one note and fills in everything except Body, Links and
+// Backlinks.
+func loadPage(contentDir, rel, baseURL string) (*Page, error) {
+	src, err := os.ReadFile(filepath.Join(contentDir, rel))
+	if err != nil {
+		return nil, err
+	}
+	fm, body, err := splitFrontmatter(src)
+	if err != nil {
+		return nil, err
+	}
+
+	stem := strings.TrimSuffix(filepath.ToSlash(rel), path.Ext(rel))
+	p := &Page{
+		Source:      filepath.ToSlash(rel),
+		Slug:        Slugify(stem),
+		Title:       path.Base(stem),
+		Frontmatter: fm,
+		raw:         body,
+	}
+	if stem == "index" {
+		p.Slug = ""
+	}
+	if s, ok := fm["slug"].(string); ok && s != "" {
+		p.Slug = Slugify(s)
+	}
+	if s, ok := fm["title"].(string); ok && s != "" {
+		p.Title = s
+	}
+	p.Tags = stringList(fm["tags"])
+	p.Aliases = stringList(fm["aliases"])
+	p.Date = parseDate(fm["date"])
+	p.Draft, _ = fm["draft"].(bool)
+	p.URL = pageURL(baseURL, p.Slug)
+	return p, nil
+}

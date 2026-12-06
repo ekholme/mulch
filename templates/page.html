@@ -1,0 +1,25 @@
+{{ define "main" }}
+<article>
+  <header>
+    <h1>{{ .Page.Title }}</h1>
+    {{ if or (not .Page.Date.IsZero) .Page.Tags }}
+    <p class="meta">
+      {{ if not .Page.Date.IsZero }}<time datetime="{{ .Page.Date.Format "2006-01-02" }}">{{ .Page.Date.Format "January 2, 2006" }}</time>{{ end }}
+      {{ range .Page.Tags }}<span class="tag">#{{ . }}</span> {{ end }}
+    </p>
+    {{ end }}
+  </header>
+  <div class="content">
+    {{ .Page.Body }}
+  </div>
+</article>
+{{ if .Page.Backlinks }}
+<aside class="backlinks">
+  <h2>Linked from</h2>
+  <ul>
+    {{ range .Page.Backlinks }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>
+    {{ end }}
+  </ul>
+</aside>
+{{ end }}
+{{ end }}

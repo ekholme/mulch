@@ -26,12 +26,46 @@ Early development. See [PLAN.md](PLAN.md) for the design and roadmap.
 - Dynamic server features, comments, or analytics.
 - Full Obsidian compatibility (canvas, dataview, embeds beyond images/notes).
 
-## Usage (planned)
+## Usage
 
 ```sh
+go install github.com/ekholme/mulch@latest
+
 mulch build   # render ./content into ./public
-mulch serve   # build, then preview at localhost with live reload
+mulch serve   # build, then preview at http://localhost:8080
 ```
+
+Flags (both commands):
+
+| Flag          | Default    | Meaning |
+|---------------|------------|---------|
+| `--content`   | `content`  | Folder of Markdown notes (dotfolders like `.obsidian` are skipped) |
+| `--out`       | `public`   | Where the site is written |
+| `--base-url`  | `""`       | Path prefix when hosting under a subpath, e.g. `/garden` |
+| `--drafts`    | `false`    | Include notes with `draft: true` |
+| `--port`      | `8080`     | `serve` only |
+
+`serve` does not watch for changes yet; re-run it to rebuild.
+
+### Notes
+
+- `content/foo/My Note.md` becomes `/foo/my-note/`. `content/index.md` is the
+  home page; its `title` is used as the site title.
+- Links: `[[Note]]`, `[[Note|label]]`, `[[Note#Heading]]`, `[[#Heading]]`.
+  Targets match a note's path, its file name (case-insensitive), or one of its
+  `aliases`. Unresolved links are reported and rendered as
+  `<span class="broken-link">`.
+- `![[image.png]]` embeds an image from anywhere in the content folder. Other
+  files in the content folder are copied to the output unchanged.
+- Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`.
+- Every note gets a "Linked from" (backlinks) section.
+
+### Customizing
+
+The default templates (`base.html`, `page.html`, `index.html`, `404.html`) and
+`style.css` are built into the binary. To override one, put a file with the
+same name in a `templates/` or `static/` folder next to your content folder.
+See [`templates/`](templates) for the data each template receives.
 
 ## Requirements
 
