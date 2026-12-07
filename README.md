@@ -80,6 +80,13 @@ See [`templates/`](templates) for the data each template receives.
 
 - Go 1.27 or newer (to build).
 
+## Development
+
+Common tasks are in the [`justfile`](justfile); run `just` to list them.
+`just check` runs the formatting check, `go vet` and the tests, and
+`just serve` previews the sample garden in `testdata/`. [just](https://just.systems)
+is optional: each recipe is a plain `go` command.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

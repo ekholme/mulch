@@ -6,13 +6,17 @@ mulch is a minimalist static site generator for Obsidian-style digital gardens (
 
 ## Commands
 
+Tasks are in the `justfile` (`just` lists them); each is a thin wrapper over the `go` command it prints.
+
 ```sh
-go build -o mulch .                           # binary (ignored by git)
-go test ./...                                 # all tests
-go test ./internal/garden -run TestGolden     # single test
-go test ./internal/garden -update             # regenerate testdata/expected from current output
-go vet ./...
-go run . build --content testdata/garden/content --out /tmp/out   # try the sample garden
+just check                                    # gofmt check + go vet + all tests; run before committing
+just test                                     # go test ./...
+just test -run TestGolden ./internal/garden   # single test (arguments replace ./...)
+just golden                                   # regenerate testdata/expected, then review the diff
+just build                                    # ./mulch binary (ignored by git); `just install` puts it in ~/.local/bin
+just sample [--drafts]                        # build the sample garden into ./public
+just serve [port]                             # build and preview the sample garden
+just fmt / just clean
 ```
 
 ## Architecture
