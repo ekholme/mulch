@@ -1,6 +1,7 @@
 // Package markdown renders Obsidian-flavoured Markdown to HTML: CommonMark plus
 // GitHub extensions (tables, task lists, strikethrough, autolinks), footnotes,
-// and [[wikilinks]].
+// and [[wikilinks]], with Obsidian %%comments%% removed and relative Markdown
+// links rewritten to published URLs.
 package markdown
 
 import (
@@ -30,12 +31,13 @@ var md = goldmark.New(
 
 // Render converts a Markdown body to HTML. Each [[wikilink]] is passed to
 // resolve, which may be nil (every link is then treated as broken).
+// Obsidian %%comments%% are removed first, so links inside them are ignored.
 func Render(src []byte, resolve Resolver) (string, error) {
 	ctx := parser.NewContext()
 	ctx.Set(resolverKey, resolve)
 
 	var buf bytes.Buffer
-	if err := md.Convert(src, &buf, parser.WithContext(ctx)); err != nil {
+	if err := md.Convert(stripComments(src), &buf, parser.WithContext(ctx)); err != nil {
 		return "", err
 	}
 	return buf.String(), nil

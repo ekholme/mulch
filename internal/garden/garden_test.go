@@ -2,6 +2,7 @@ package garden
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"io"
 	"io/fs"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ekholme/mulch/internal/markdown"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/expected from the current output")
@@ -23,7 +26,11 @@ func TestSlugify(t *testing.T) {
 		"dir/Sub Dir/Note":   "dir/sub-dir/note",
 		"What's  new?":       "whats-new",
 		"a -- b":             "a-b",
-		"Café":               "caf",
+		"Café":               "café",
+		"Ünïcode Note":       "ünïcode-note",
+		"日本語":                "日本語",
+		"🌱 Seedling":         "seedling",
+		"???":                "",
 		"/leading/trailing/": "leading/trailing",
 		"- odd -/name":       "odd/name",
 	}
@@ -61,8 +68,8 @@ func TestSplitFrontmatter(t *testing.T) {
 		})
 	}
 
-	if _, _, err := splitFrontmatter([]byte("---\n: : bad\n---\n")); err == nil {
-		t.Error("invalid YAML: want an error")
+	if _, _, err := splitFrontmatter([]byte("---\n: : bad\n---\n")); !errors.Is(err, errFrontmatter) {
+		t.Errorf("invalid YAML: err = %v, want errFrontmatter", err)
 	}
 }
 
@@ -79,6 +86,28 @@ func TestStringListAndDate(t *testing.T) {
 	}
 	if got := parseDate(42); !got.IsZero() {
 		t.Errorf("parseDate(42) = %v, want zero", got)
+	}
+}
+
+func TestUniqueSlugs(t *testing.T) {
+	home := &Page{Source: "index.md", Slug: "", home: true}
+	a := &Page{Source: "A.md", Slug: "a"}
+	punct := &Page{Source: "???.md", Slug: ""}
+	dup := &Page{Source: "b/a.md", Slug: "a"}
+	dup2 := &Page{Source: "x/a.md", Slug: "a"}
+	var warnings int
+	uniqueSlugs([]*Page{home, a, punct, dup, dup2}, "/g", func(string, ...any) { warnings++ })
+
+	got := []string{home.Slug, a.Slug, punct.Slug, dup.Slug, dup2.Slug}
+	want := []string{"", "a", "note", "a-2", "a-3"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("slugs = %q, want %q", got, want)
+	}
+	if dup.URL != "/g/a-2/" {
+		t.Errorf("URL = %q, want /g/a-2/", dup.URL)
+	}
+	if warnings != 3 {
+		t.Errorf("want 3 warnings, got %d", warnings)
 	}
 }
 
@@ -109,6 +138,37 @@ func TestResolution(t *testing.T) {
 	}
 	if u, ok := ix.asset("pic.png"); !ok || u != "/img/Pic.PNG" {
 		t.Errorf("asset(pic.png) = %q, %v", u, ok)
+	}
+}
+
+func TestRelativeResolution(t *testing.T) {
+	from := &Page{Source: "notes/From.md", Slug: "notes/from", URL: "/notes/from/"}
+	sibling := &Page{Source: "notes/Sibling.md", Slug: "notes/sibling", URL: "/notes/sibling/"}
+	top := &Page{Source: "Sibling.md", Slug: "sibling", URL: "/sibling/"}
+	ix := newIndex([]*Page{from, sibling, top},
+		[]asset{{Source: "img/pic.png", URL: "/img/pic.png"}, {Source: "notes/pic.png", URL: "/notes/pic.png"}},
+		func(string, ...any) {})
+	var broken int
+	resolve := ix.resolver(from, &broken)
+
+	for target, want := range map[string]string{
+		"Sibling.md":     "/notes/sibling/", // next to the note, not the top-level one
+		"../Sibling.md":  "/sibling/",
+		"sibling":        "/notes/sibling/", // extension optional
+		"pic.png":        "/notes/pic.png",
+		"../img/pic.png": "/img/pic.png",
+		"other/From.md":  "/notes/from/", // falls back to name lookup
+	} {
+		got, ok := resolve(&markdown.WikiLink{Target: target, Relative: true})
+		if !ok || got != want {
+			t.Errorf("resolve(%q) = %q, %v; want %q", target, got, ok, want)
+		}
+	}
+	if _, ok := resolve(&markdown.WikiLink{Target: "Nope.md", Relative: true}); ok || broken != 1 {
+		t.Errorf("Nope.md: ok = %v, broken = %d; want false, 1", ok, broken)
+	}
+	if len(from.Links) != 2 {
+		t.Errorf("from.Links = %v, want the two Sibling pages", titles(from.Links))
 	}
 }
 
@@ -156,10 +216,13 @@ func TestGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.Pages != 3 || stats.BrokenLinks != 2 || stats.Assets != 3 {
-		t.Errorf("stats = %+v, want 3 pages, 3 assets, 2 broken links", stats)
+	if stats.Pages != 5 || stats.BrokenLinks != 3 || stats.Assets != 3 || stats.Skipped != 1 {
+		t.Errorf("stats = %+v, want 5 pages, 3 assets, 3 broken links, 1 skipped", stats)
 	}
-	for _, w := range []string{"[[Watering]]", "[[Missing Note]]"} {
+	if strings.Contains(log.String(), "Worm Bins") {
+		t.Errorf("a link inside a %%%%comment%%%% was resolved:\n%s", log.String())
+	}
+	for _, w := range []string{"[[Watering]]", "[[Missing Note]]", "broken link (Nowhere.md)", "Broken Frontmatter.md: skipped", "🌱.md is published at /note/"} {
 		if !strings.Contains(log.String(), w) {
 			t.Errorf("log does not mention %s:\n%s", w, log.String())
 		}

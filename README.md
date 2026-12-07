@@ -49,15 +49,24 @@ Flags (both commands):
 
 ### Notes
 
-- `content/foo/My Note.md` becomes `/foo/my-note/`. `content/index.md` is the
-  home page; its `title` is used as the site title.
+- `content/foo/My Note.md` becomes `/foo/my-note/`; letters in any script are
+  kept (`Café.md` becomes `/café/`). `content/index.md` is the home page; its
+  `title` is used as the site title. If two notes would get the same URL, the
+  later one gets a numbered URL (`my-note-2`) and a warning.
 - Links: `[[Note]]`, `[[Note|label]]`, `[[Note#Heading]]`, `[[#Heading]]`.
   Targets match a note's path, its file name (case-insensitive), or one of its
   `aliases`. Unresolved links are reported and rendered as
   `<span class="broken-link">`.
+- Ordinary Markdown links and images with relative paths, such as
+  `[x](Other%20Note.md#Heading)` or `![](../attachments/pic.png)`, are
+  rewritten to the published URL. A path is looked up relative to the note
+  first, then like a wikilink. Unresolved ones are reported and get
+  `class="broken-link"`.
+- `%%comments%%` are removed (except inside code) and never published.
 - `![[image.png]]` embeds an image from anywhere in the content folder. Other
   files in the content folder are copied to the output unchanged.
-- Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`.
+- Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`. A note
+  whose frontmatter is not valid YAML is skipped with a warning.
 - Every note gets a "Linked from" (backlinks) section.
 
 ### Customizing

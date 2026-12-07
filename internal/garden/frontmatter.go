@@ -2,12 +2,16 @@ package garden
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
 )
+
+// errFrontmatter marks a note whose YAML frontmatter cannot be parsed.
+var errFrontmatter = errors.New("invalid frontmatter")
 
 // splitFrontmatter separates a leading YAML block delimited by "---" lines from
 // the Markdown body. A file without frontmatter returns an empty map and the
@@ -27,7 +31,7 @@ func splitFrontmatter(src []byte) (map[string]any, []byte, error) {
 		line, rest, _ = cutLine(rest)
 		if strings.TrimRight(string(line), " \t\r") == "---" {
 			if err := yaml.Unmarshal(yamlBlock, &fm); err != nil {
-				return nil, nil, fmt.Errorf("frontmatter: %w", err)
+				return nil, nil, fmt.Errorf("%w: %w", errFrontmatter, err)
 			}
 			if fm == nil { // an empty block unmarshals to nil
 				fm = map[string]any{}

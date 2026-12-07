@@ -38,13 +38,18 @@ type Stats struct {
 	Pages       int
 	Assets      int
 	BrokenLinks int
+	Skipped     int // notes left out because their frontmatter is invalid
 	Warnings    int
 	Duration    time.Duration
 }
 
 func (s Stats) String() string {
-	return fmt.Sprintf("%d pages, %d assets, %d broken links, %s",
-		s.Pages, s.Assets, s.BrokenLinks, s.Duration.Round(time.Millisecond))
+	skipped := ""
+	if s.Skipped > 0 {
+		skipped = fmt.Sprintf(", %d skipped", s.Skipped)
+	}
+	return fmt.Sprintf("%d pages, %d assets, %d broken links%s, %s",
+		s.Pages, s.Assets, s.BrokenLinks, skipped, s.Duration.Round(time.Millisecond))
 }
 
 // pageData is what every template receives.
@@ -91,6 +96,12 @@ func Build(cfg Config) (Stats, error) {
 	var pages []*Page
 	for _, rel := range noteFiles {
 		p, err := loadPage(cfg.ContentDir, rel, cfg.BaseURL)
+		if errors.Is(err, errFrontmatter) {
+			// Skip rather than publish: the broken block may hold draft: true.
+			warn("%s: skipped: %v", filepath.ToSlash(rel), err)
+			stats.Skipped++
+			continue
+		}
 		if err != nil {
 			return stats, fmt.Errorf("%s: %w", filepath.Join(cfg.ContentDir, rel), err)
 		}
@@ -103,6 +114,8 @@ func Build(cfg Config) (Stats, error) {
 	for i, rel := range assetFiles {
 		assets[i] = asset{Source: filepath.ToSlash(rel), URL: assetURL(cfg.BaseURL, rel)}
 	}
+
+	uniqueSlugs(pages, cfg.BaseURL, warn)
 
 	site := Site{Title: "Garden", BaseURL: cfg.BaseURL}
 	var home *Page

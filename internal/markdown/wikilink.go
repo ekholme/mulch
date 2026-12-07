@@ -27,6 +27,10 @@ type WikiLink struct {
 	Label    string // text after '|' (may be empty)
 	Embed    bool   // written with a leading '!'
 
+	// Relative marks an ordinary Markdown link or image, [x](path), whose
+	// Target is a path relative to the current note rather than a note name.
+	Relative bool
+
 	// Filled in at parse time by the Resolver.
 	URL      string
 	Resolved bool
@@ -71,7 +75,8 @@ func (n *WikiLink) IsImage() bool {
 }
 
 // Resolver maps a wikilink to a URL. It returns ok=false when the target does
-// not exist. It is called once per link, in document order, at parse time.
+// not exist. It is called once per link at parse time: wikilinks in document
+// order, then relative Markdown links (see WikiLink.Relative).
 // A link with an empty Target (e.g. [[#Heading]]) points within the current
 // page and is not passed to the Resolver.
 type Resolver func(link *WikiLink) (url string, ok bool)
@@ -175,6 +180,9 @@ func (wikiLinkExtension) Extend(m goldmark.Markdown) {
 	m.Parser().AddOptions(parser.WithInlineParsers(
 		// 199 runs just before goldmark's link parser (200).
 		util.Prioritized(wikiLinkParser{}, 199),
+	))
+	m.Parser().AddOptions(parser.WithASTTransformers(
+		util.Prioritized(mdLinkTransformer{}, 100),
 	))
 	m.Renderer().AddOptions(renderer.WithNodeRenderers(
 		util.Prioritized(wikiLinkRenderer{}, 199),

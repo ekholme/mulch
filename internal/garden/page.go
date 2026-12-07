@@ -3,6 +3,7 @@
 package garden
 
 import (
+	"fmt"
 	"html/template"
 	"io/fs"
 	"net/url"
@@ -36,11 +37,12 @@ type Page struct {
 	Links       []*Page        // pages this page links to (deduplicated)
 	Backlinks   []*Page        // pages that link to this page, sorted by title
 
-	raw []byte // Markdown body, frontmatter removed
+	raw  []byte // Markdown body, frontmatter removed
+	home bool   // content/index.md
 }
 
 // IsHome reports whether this page is the site's home page (content/index.md).
-func (p *Page) IsHome() bool { return p.Slug == "" }
+func (p *Page) IsHome() bool { return p.home }
 
 // OutputPath is where the page is written, relative to the output dir.
 func (p *Page) OutputPath() string {
@@ -55,14 +57,16 @@ type asset struct {
 }
 
 var (
-	slugDrop    = regexp.MustCompile(`[^a-z0-9/-]+`)
+	slugDrop    = regexp.MustCompile(`[^\p{L}\p{M}\p{N}/-]+`)
 	slugDashes  = regexp.MustCompile(`-{2,}`)
 	slugSlashes = regexp.MustCompile(`/{2,}`)
 )
 
 // Slugify turns a note path (without extension) into a URL slug: lowercase,
-// spaces and '_' become '-', other characters outside [a-z0-9-/] are dropped,
-// and repeats are collapsed. Directory structure is kept.
+// spaces and '_' become '-', characters other than letters (in any script),
+// digits, '-' and '/' are dropped, and repeats are collapsed. Directory
+// structure is kept. "Café" becomes "café"; URLs are percent-encoded where
+// they are written into HTML.
 func Slugify(s string) string {
 	s = strings.ToLower(filepath.ToSlash(s))
 	s = strings.NewReplacer(" ", "-", "_", "-").Replace(s)
@@ -152,11 +156,12 @@ func loadPage(contentDir, rel, baseURL string) (*Page, error) {
 		Frontmatter: fm,
 		raw:         body,
 	}
-	if stem == "index" {
-		p.Slug = ""
-	}
 	if s, ok := fm["slug"].(string); ok && s != "" {
 		p.Slug = Slugify(s)
+	}
+	if stem == "index" {
+		p.home = true
+		p.Slug = ""
 	}
 	if s, ok := fm["title"].(string); ok && s != "" {
 		p.Title = s
@@ -167,4 +172,43 @@ func loadPage(contentDir, rel, baseURL string) (*Page, error) {
 	p.Draft, _ = fm["draft"].(bool)
 	p.URL = pageURL(baseURL, p.Slug)
 	return p, nil
+}
+
+// uniqueSlugs makes sure no two pages are written to the same place. Only the
+// home page may have the empty slug; any other page whose slug is empty (a
+// name made only of punctuation or emoji) or already taken gets a numbered
+// one, and a warning is logged. Pages keep their source order, so the first
+// one keeps its slug.
+func uniqueSlugs(pages []*Page, baseURL string, warn func(string, ...any)) {
+	taken := map[string]*Page{}
+	for _, p := range pages {
+		if p.home {
+			taken[""] = p
+		}
+	}
+	for _, p := range pages {
+		if p.home {
+			continue
+		}
+		base := p.Slug
+		if base == "" {
+			base = "note"
+		}
+		slug := base
+		for n := 2; taken[slug] != nil; n++ {
+			slug = fmt.Sprintf("%s-%d", base, n)
+		}
+		if slug != p.Slug {
+			if other := taken[p.Slug]; other != nil {
+				warn("%s and %s both map to URL %s; %s is published at %s instead",
+					other.Source, p.Source, pageURL(baseURL, p.Slug), p.Source, pageURL(baseURL, slug))
+			} else {
+				warn("%s has no usable characters for a URL; it is published at %s",
+					p.Source, pageURL(baseURL, slug))
+			}
+			p.Slug = slug
+			p.URL = pageURL(baseURL, slug)
+		}
+		taken[slug] = p
+	}
 }

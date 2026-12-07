@@ -10,22 +10,24 @@ import (
 
 // index maps the names a wikilink may use to the page or asset it means.
 type index struct {
-	bySlug  map[string]*Page
-	byName  map[string]*Page // lowercased file name, without extension
-	byAlias map[string]*Page // lowercased alias
-	assets  map[string]string
-	warn    func(format string, args ...any)
+	bySlug   map[string]*Page
+	bySource map[string]*Page // lowercased source path, e.g. "notes/foo.md"
+	byName   map[string]*Page // lowercased file name, without extension
+	byAlias  map[string]*Page // lowercased alias
+	assets   map[string]string
+	warn     func(format string, args ...any)
 }
 
 // newIndex builds the link index. When two pages claim the same key the first
 // one (in source order) wins and a warning is logged.
 func newIndex(pages []*Page, assets []asset, warn func(string, ...any)) *index {
 	ix := &index{
-		bySlug:  map[string]*Page{},
-		byName:  map[string]*Page{},
-		byAlias: map[string]*Page{},
-		assets:  map[string]string{},
-		warn:    warn,
+		bySlug:   map[string]*Page{},
+		bySource: map[string]*Page{},
+		byName:   map[string]*Page{},
+		byAlias:  map[string]*Page{},
+		assets:   map[string]string{},
+		warn:     warn,
 	}
 	add := func(m map[string]*Page, kind, key string, p *Page) {
 		if other, ok := m[key]; ok && other != p {
@@ -36,6 +38,7 @@ func newIndex(pages []*Page, assets []asset, warn func(string, ...any)) *index {
 		m[key] = p
 	}
 	for _, p := range pages {
+		ix.bySource[strings.ToLower(p.Source)] = p
 		add(ix.bySlug, "slug", p.Slug, p)
 		add(ix.byName, "note name", nameKey(p.Source), p)
 		for _, a := range p.Aliases {
@@ -86,7 +89,20 @@ func (ix *index) asset(target string) (string, bool) {
 func (ix *index) resolver(from *Page, broken *int) markdown.Resolver {
 	seen := map[*Page]bool{}
 	return func(l *markdown.WikiLink) (string, bool) {
-		if p := ix.page(l.Target); p != nil {
+		p := ix.page(l.Target)
+		if l.Relative {
+			// A path relative to this note first, then the same lookup as a
+			// wikilink (Obsidian's "shortest path" links are bare file names).
+			rel := strings.ToLower(path.Join(path.Dir(from.Source), l.Target))
+			if rp := ix.bySource[rel]; rp != nil {
+				p = rp
+			} else if rp := ix.bySource[rel+".md"]; rp != nil {
+				p = rp
+			} else if u, ok := ix.assets[rel]; ok {
+				return u, true
+			}
+		}
+		if p != nil {
 			if l.Embed {
 				ix.warn("%s: note embeds are not supported yet; ![[%s]] is rendered as a link",
 					from.Source, l.Target)
@@ -101,7 +117,11 @@ func (ix *index) resolver(from *Page, broken *int) markdown.Resolver {
 			return u, true
 		}
 		*broken++
-		ix.warn("%s: broken wikilink [[%s]]", from.Source, l.Target)
+		if l.Relative {
+			ix.warn("%s: broken link (%s)", from.Source, l.Target)
+		} else {
+			ix.warn("%s: broken wikilink [[%s]]", from.Source, l.Target)
+		}
 		return "", false
 	}
 }
