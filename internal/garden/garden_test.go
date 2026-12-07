@@ -216,13 +216,13 @@ func TestGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.Pages != 5 || stats.BrokenLinks != 3 || stats.Assets != 3 || stats.Skipped != 1 {
-		t.Errorf("stats = %+v, want 5 pages, 3 assets, 3 broken links, 1 skipped", stats)
+	if stats.Pages != 6 || stats.BrokenLinks != 3 || stats.Assets != 3 || stats.Skipped != 1 {
+		t.Errorf("stats = %+v, want 6 pages, 3 assets, 3 broken links, 1 skipped", stats)
 	}
 	if strings.Contains(log.String(), "Worm Bins") {
 		t.Errorf("a link inside a %%%%comment%%%% was resolved:\n%s", log.String())
 	}
-	for _, w := range []string{"[[Watering]]", "[[Missing Note]]", "broken link (Nowhere.md)", "Broken Frontmatter.md: skipped", "🌱.md is published at /note/"} {
+	for _, w := range []string{"[[Watering]]", "[[Missing Note]]", "broken link (Nowhere.md)", "notes/Ratios.md: invalid math $\\frac{1}{$", "Broken Frontmatter.md: skipped", "🌱.md is published at /note/"} {
 		if !strings.Contains(log.String(), w) {
 			t.Errorf("log does not mention %s:\n%s", w, log.String())
 		}

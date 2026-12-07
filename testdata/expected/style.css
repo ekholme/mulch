@@ -64,6 +64,15 @@ code { padding: 0.1em 0.3em; }
 pre { padding: 0.8rem 1rem; overflow-x: auto; }
 pre code { padding: 0; background: none; }
 
+/* Math is MathML, rendered by the browser. Wide equations scroll. */
+math {
+  font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", "Noto Sans Math", math;
+  font-size: 1.1em;
+}
+.math-display { margin: 1rem 0; overflow-x: auto; overflow-y: hidden; }
+.math-display math { margin: 0; }
+.math-error { color: var(--broken); }
+
 blockquote {
   margin: 1rem 0;
   padding-left: 1rem;

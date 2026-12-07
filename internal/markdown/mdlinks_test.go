@@ -65,7 +65,7 @@ func TestRenderMarkdownLinks(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Render([]byte(tt.in), resolve)
+			got, err := Render([]byte(tt.in), resolve, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

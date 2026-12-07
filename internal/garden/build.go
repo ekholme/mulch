@@ -134,7 +134,9 @@ func Build(cfg Config) (Stats, error) {
 
 	// 3. Render bodies.
 	for _, p := range pages {
-		html, err := markdown.Render(p.raw, ix.resolver(p, &stats.BrokenLinks))
+		source := p.Source
+		html, err := markdown.Render(p.raw, ix.resolver(p, &stats.BrokenLinks),
+			func(msg string) { warn("%s: %s", source, msg) })
 		if err != nil {
 			return stats, fmt.Errorf("%s: %w", p.Source, err)
 		}

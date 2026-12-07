@@ -37,7 +37,7 @@ func TestRenderDropsComments(t *testing.T) {
 	got, err := Render([]byte("hi %%[[Hidden]] private%% there"), func(l *WikiLink) (string, bool) {
 		seen = append(seen, l.Target)
 		return "", false
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

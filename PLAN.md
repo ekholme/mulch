@@ -34,8 +34,10 @@ canvas/dataview.
 | Styling       | One hand-written `static/style.css`                 | No CSS build step |
 | CLI           | stdlib `flag` + `os.Args` subcommand switch         | No CLI framework needed for two commands |
 | htmx          | Not used in v1                                      | Static build needs no JS; reserved for a possible future `serve` search |
+| Math          | `github.com/wyatt915/treeblood`: LaTeX → MathML at build time | Browsers render MathML natively, so math needs no JavaScript (KaTeX/MathJax were the alternative). Pure Go, no transitive deps |
 
-Total runtime dependencies for v1: **two** (`goldmark`, `yaml.v3`).
+Total runtime dependencies: **three** (`goldmark`, `yaml.v3`, and `treeblood`
+for math, added after v1).
 
 ## 3. Pipeline
 

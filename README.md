@@ -63,6 +63,11 @@ Flags (both commands):
   first, then like a wikilink. Unresolved ones are reported and get
   `class="broken-link"`.
 - `%%comments%%` are removed (except inside code) and never published.
+- Math: `$inline$`, and `$$display$$` either inside a paragraph or on lines
+  of its own. It becomes MathML when the site is built, which browsers
+  display without any JavaScript. As in Obsidian, `$5 and $10` is not math,
+  and `\$` is a literal dollar sign. `\newcommand` definitions carry over to
+  later equations in the same note. Invalid TeX is reported and shown as code.
 - `![[image.png]]` embeds an image from anywhere in the content folder. Other
   files in the content folder are copied to the output unchanged.
 - Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`. A note

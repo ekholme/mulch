@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-mulch is a minimalist static site generator for Obsidian-style digital gardens (Go, stdlib + `goldmark` + `yaml.v3`). `PLAN.md` holds the design, decisions, and deferred features; `README.md` documents user-facing behavior (flags, link syntax, frontmatter keys). Simplicity is the governing principle: avoid new dependencies, config options, or client-side JS unless a feature truly needs them (see PLAN.md §2 and §10 before adding scope).
+mulch is a minimalist static site generator for Obsidian-style digital gardens (Go, stdlib + `goldmark` + `yaml.v3` + `treeblood` for math). `PLAN.md` holds the design, decisions, and deferred features; `README.md` documents user-facing behavior (flags, link syntax, frontmatter keys). Simplicity is the governing principle: avoid new dependencies, config options, or client-side JS unless a feature truly needs them (see PLAN.md §2 and §10 before adding scope).
 
 ## Commands
 
@@ -33,6 +33,7 @@ Key behaviors that span files:
 - A note with invalid YAML frontmatter is skipped with a warning (`errFrontmatter`, counted in `Stats.Skipped`) rather than aborting the build or being published, since the broken block may contain `draft: true`.
 - `%%comments%%` are stripped in `internal/markdown/comments.go` before goldmark parses the body (except inside fenced code and code spans), so they are never published and links in them don't count.
 - Relative Markdown links and images (`[x](Note.md)`, `![](pic.png)`) are rewritten by an AST transformer in `internal/markdown/mdlinks.go`. It reuses the wikilink `Resolver`, passing a `WikiLink` with `Relative: true`; the garden resolver tries the path relative to the note's folder (`index.bySource`, assets) before the normal wikilink lookup. They feed backlinks and broken-link counts like wikilinks.
+- Math (`internal/markdown/math.go`): a block parser for `$$` lines and an inline parser for `$x$`/`$$x$$` convert TeX to MathML with `treeblood` at parse time; one `treeblood` document per note (stored in the parser context) so `\newcommand` macros carry over. treeblood writes attributes from Go maps in random order, so `sortAttributes` normalizes its output: without that, builds (and the golden test) are not reproducible. Invalid TeX is reported through `Render`'s `warn` argument and rendered as `<code class="math-error">`.
 - `--base-url` is normalized once (`normalizeBaseURL`) and baked into every page/asset URL via `pageURL`/`assetURL`.
 - Warnings go to `Config.Log` (stderr by default) and are counted in `Stats`; tests capture them with a buffer.
 
