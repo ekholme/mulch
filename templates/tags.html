@@ -1,0 +1,14 @@
+{{ define "title" }}Tags · {{ .Site.Title }}{{ end }}
+{{ define "tagtree" }}
+<ul class="tag-tree">
+  {{ range . }}<li><a class="tag" href="{{ .URL }}">#{{ .Label }}</a> <span class="count">{{ .Count }}</span>
+    {{ if .Children }}{{ template "tagtree" .Children }}{{ end }}</li>
+  {{ end }}
+</ul>
+{{ end }}
+{{ define "main" }}
+<article>
+  <h1>Tags</h1>
+  {{ template "tagtree" .Site.Tags }}
+</article>
+{{ end }}

@@ -36,6 +36,7 @@ type Config struct {
 // Stats summarises a build.
 type Stats struct {
 	Pages       int
+	Tags        int // tag pages, not counting the /tags/ index
 	Assets      int
 	BrokenLinks int
 	Skipped     int // notes left out because their frontmatter is invalid
@@ -48,15 +49,16 @@ func (s Stats) String() string {
 	if s.Skipped > 0 {
 		skipped = fmt.Sprintf(", %d skipped", s.Skipped)
 	}
-	return fmt.Sprintf("%d pages, %d assets, %d broken links%s, %s",
-		s.Pages, s.Assets, s.BrokenLinks, skipped, s.Duration.Round(time.Millisecond))
+	return fmt.Sprintf("%d pages, %d tags, %d assets, %d broken links%s, %s",
+		s.Pages, s.Tags, s.Assets, s.BrokenLinks, skipped, s.Duration.Round(time.Millisecond))
 }
 
 // pageData is what every template receives.
 type pageData struct {
 	Site  Site
-	Page  *Page   // the page being rendered (nil for 404)
+	Page  *Page   // the page being rendered (nil for 404 and tag pages)
 	Pages []*Page // every page except the home page, sorted by title
+	Tag   *Tag    // the tag being shown (tag.html only)
 }
 
 // Build renders the garden in cfg.ContentDir into cfg.OutDir.
@@ -115,9 +117,17 @@ func Build(cfg Config) (Stats, error) {
 		assets[i] = asset{Source: filepath.ToSlash(rel), URL: assetURL(cfg.BaseURL, rel)}
 	}
 
-	uniqueSlugs(pages, cfg.BaseURL, warn)
+	tags := buildTags(pages, cfg.BaseURL)
+	var reserved []string
+	if len(tags) > 0 {
+		reserved = append(reserved, tagsDir)
+		for _, t := range allTags(tags) {
+			reserved = append(reserved, tagsDir+"/"+t.Slug)
+		}
+	}
+	uniqueSlugs(pages, reserved, cfg.BaseURL, warn)
 
-	site := Site{Title: "Garden", BaseURL: cfg.BaseURL}
+	site := Site{Title: "Garden", BaseURL: cfg.BaseURL, Tags: tags}
 	var home *Page
 	for _, p := range pages {
 		if p.IsHome() {
@@ -173,6 +183,34 @@ func Build(cfg Config) (Stats, error) {
 		return stats, err
 	}
 
+	// Tag pages: an index of every tag, and one page per tag.
+	if len(tags) > 0 {
+		if err := writeTemplate(tmpl["tags.html"], pageData{Site: site, Pages: listed}, cfg.OutDir, filepath.Join(tagsDir, "index.html")); err != nil {
+			return stats, err
+		}
+		for _, t := range allTags(tags) {
+			data := pageData{Site: site, Pages: listed, Tag: t}
+			out := filepath.Join(tagsDir, filepath.FromSlash(t.Slug), "index.html")
+			if err := writeTemplate(tmpl["tag.html"], data, cfg.OutDir, out); err != nil {
+				return stats, err
+			}
+			stats.Tags++
+		}
+	}
+
+	// Search index: the home page (if it has content) and every other note.
+	searchable := listed
+	if home.Source != "" {
+		searchable = append([]*Page{home}, listed...)
+	}
+	index, err := searchIndex(searchable)
+	if err != nil {
+		return stats, err
+	}
+	if err := writeFile(filepath.Join(cfg.OutDir, searchFile), index); err != nil {
+		return stats, err
+	}
+
 	// 7. Assets: embedded static, the project's static/ on top, then the
 	// content dir's own non-Markdown files.
 	n, err := copyFS(cfg.Static, cfg.OutDir)
@@ -213,7 +251,7 @@ func normalizeBaseURL(s string) string {
 	return s
 }
 
-var templateNames = []string{"page.html", "index.html", "404.html"}
+var templateNames = []string{"page.html", "index.html", "404.html", "tags.html", "tag.html"}
 
 // loadTemplates parses base.html together with each page template. A file in
 // overrideDir replaces the embedded default of the same name.

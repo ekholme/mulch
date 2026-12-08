@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -96,7 +97,7 @@ func TestUniqueSlugs(t *testing.T) {
 	dup := &Page{Source: "b/a.md", Slug: "a"}
 	dup2 := &Page{Source: "x/a.md", Slug: "a"}
 	var warnings int
-	uniqueSlugs([]*Page{home, a, punct, dup, dup2}, "/g", func(string, ...any) { warnings++ })
+	uniqueSlugs([]*Page{home, a, punct, dup, dup2}, nil, "/g", func(string, ...any) { warnings++ })
 
 	got := []string{home.Slug, a.Slug, punct.Slug, dup.Slug, dup2.Slug}
 	want := []string{"", "a", "note", "a-2", "a-3"}
@@ -199,6 +200,55 @@ func titles(ps []*Page) []string {
 	return out
 }
 
+func TestTags(t *testing.T) {
+	bread := &Page{Source: "Bread.md", Title: "Bread", tagNames: []string{"Baking", "baking/Sourdough", "baking"}}
+	rye := &Page{Source: "Rye.md", Title: "Rye", tagNames: []string{"baking/sourdough/", "/rye"}}
+	roots := buildTags([]*Page{bread, rye}, "/g")
+
+	var names []string
+	for _, tag := range allTags(roots) {
+		names = append(names, tag.Name+"="+tag.URL)
+	}
+	want := []string{"Baking=/g/tags/baking/", "Baking/Sourdough=/g/tags/baking/sourdough/", "rye=/g/tags/rye/"}
+	if !reflect.DeepEqual(names, want) {
+		t.Errorf("tags = %q, want %q", names, want)
+	}
+	baking, sourdough := roots[0], roots[0].Children[0]
+	if sourdough.Parent != baking || !reflect.DeepEqual(sourdough.Ancestors(), []*Tag{baking}) {
+		t.Errorf("sourdough's parent is %v", sourdough.Parent)
+	}
+	if !reflect.DeepEqual(baking.Pages, []*Page{bread}) || !reflect.DeepEqual(sourdough.Pages, []*Page{bread, rye}) {
+		t.Errorf("baking pages = %v, sourdough pages = %v", titles(baking.Pages), titles(sourdough.Pages))
+	}
+	if got := sourdough.SectionURL(); got != "/g/tags/baking/#baking/sourdough" {
+		t.Errorf("sourdough section URL = %q", got)
+	}
+	if baking.Count() != 2 {
+		t.Errorf("baking count = %d, want 2", baking.Count())
+	}
+	if len(bread.Tags) != 2 {
+		t.Errorf("bread has %d tags, want 2 (duplicates merged)", len(bread.Tags))
+	}
+
+	// A note whose URL is taken by a tag page moves aside.
+	note := &Page{Source: "Tags.md", Slug: "tags"}
+	var warnings []string
+	uniqueSlugs([]*Page{note}, []string{"tags", "tags/baking"}, "", func(f string, a ...any) {
+		warnings = append(warnings, fmt.Sprintf(f, a...))
+	})
+	if note.Slug != "tags-2" || len(warnings) != 1 || !strings.Contains(warnings[0], "tag page") {
+		t.Errorf("slug = %q, warnings = %q", note.Slug, warnings)
+	}
+}
+
+func TestPlainText(t *testing.T) {
+	in := `<h2 id="x">Hot &amp; cold</h2>
+<p>A <a href="/y/">link</a> and <math><mi>x</mi></math> math.</p>`
+	if got, want := plainText(in), "Hot & cold A link and math."; got != want {
+		t.Errorf("plainText = %q, want %q", got, want)
+	}
+}
+
 // TestGolden builds testdata/garden and compares every output file against
 // testdata/expected. Run `go test ./internal/garden -update` to accept changes.
 func TestGolden(t *testing.T) {
@@ -216,8 +266,8 @@ func TestGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.Pages != 6 || stats.BrokenLinks != 3 || stats.Assets != 3 || stats.Skipped != 1 {
-		t.Errorf("stats = %+v, want 6 pages, 3 assets, 3 broken links, 1 skipped", stats)
+	if stats.Pages != 8 || stats.Tags != 5 || stats.BrokenLinks != 3 || stats.Assets != 4 || stats.Skipped != 1 {
+		t.Errorf("stats = %+v, want 8 pages, 5 tags, 4 assets, 3 broken links, 1 skipped", stats)
 	}
 	if strings.Contains(log.String(), "Worm Bins") {
 		t.Errorf("a link inside a %%%%comment%%%% was resolved:\n%s", log.String())

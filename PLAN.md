@@ -19,8 +19,9 @@ content/ (Markdown notes)  ──mulch build──▶  public/ (static HTML + as
 - Emit a plain folder of files that can be hosted anywhere.
 
 Explicit non-goals for v1: plugins, themes, config-file sprawl, graph view,
-client-side search, embeds beyond images, incremental builds, Obsidian
-canvas/dataview.
+embeds beyond images, incremental builds, Obsidian canvas/dataview. (Tag pages
+and client-side search were deferred from v1 and have since been added; see
+§12.)
 
 ## 2. Decisions already made
 
@@ -33,7 +34,7 @@ canvas/dataview.
 | Templates     | stdlib `html/template`, defaults embedded via `embed` | No dep; user can override by dropping files in `templates/` |
 | Styling       | One hand-written `static/style.css`                 | No CSS build step |
 | CLI           | stdlib `flag` + `os.Args` subcommand switch         | No CLI framework needed for two commands |
-| htmx          | Not used in v1                                      | Static build needs no JS; reserved for a possible future `serve` search |
+| htmx          | Not used                                            | Search is a ~150-line plain script over a build-time JSON index (§12) |
 | Math          | `github.com/wyatt915/treeblood`: LaTeX → MathML at build time | Browsers render MathML natively, so math needs no JavaScript (KaTeX/MathJax were the alternative). Pure Go, no transitive deps |
 
 Total runtime dependencies: **three** (`goldmark`, `yaml.v3`, and `treeblood`
@@ -111,7 +112,8 @@ Template data is a small struct: `Site` (title, base URL) + `Page` (title, HTML
 body, slug, tags, date, backlinks, raw frontmatter map). Content HTML is passed
 as `template.HTML` (goldmark output; the notes are the author's own).
 
-`tag.html` (a page per tag) is an optional later milestone, not v1.
+Added after v1: `tags.html` (the tag tree at `/tags/`) and `tag.html` (one
+page per tag; see §12).
 
 ## 7. Project layout
 
@@ -179,9 +181,8 @@ After milestone 8 the tool fully replaces the current Quartz setup.
 - `mulch serve --watch` with live reload (adds `fsnotify`, or mtime polling to
   stay dependency-free).
 - Note transclusion `![[note]]`.
-- `tag.html` pages and a tag index.
 - RSS/Atom feed.
-- Client-side search (this is where htmx or a little JS would come in).
+- Inline `#tags` in note bodies (only frontmatter tags are read today).
 - Graph view, incremental builds, config file.
 
 ## 11. Testing
@@ -190,3 +191,22 @@ After milestone 8 the tool fully replaces the current Quartz setup.
   link resolution, backlink inversion.
 - **Golden:** build `testdata/garden/` and diff against `testdata/expected/`.
 - Keep it to the standard `testing` package.
+
+## 12. Tags and search (added after v1)
+
+**Tags.** Frontmatter tags are split on `/` into a tree (`buildTags` in
+`tags.go`): `baking/sourdough` creates `#baking` and its child, matched
+case-insensitively, each segment slugified. Every node gets a page at
+`/tags/<slug>/` listing its own notes and then a section per descendant, and
+`/tags/` shows the whole tree. A note's tag links to its *top-level* tag page,
+anchored at the nested tag's section (`Tag.SectionURL`), so one click shows the
+whole family. Tag slugs are reserved before `uniqueSlugs` runs, so a note that
+would overwrite a tag page is renumbered with a warning.
+
+**Search.** The build writes `search.json` (title, URL, tags, plain text of
+each note; equations left out) and the default `static/search.js` filters it
+in the browser: every term must match, title hits rank above tag hits above
+body hits, top ten shown. The index is fetched on first focus, so pages that
+never search pay nothing. This is the one exception to "no client-side JS": a
+static site has no other way to search. The form is `hidden` until the script
+runs, so without JS nothing is broken, just absent.

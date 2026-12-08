@@ -20,6 +20,7 @@ import (
 type Site struct {
 	Title   string
 	BaseURL string // path prefix such as "/garden", or "" for the root
+	Tags    []*Tag // top-level tags; each holds its nested tags
 }
 
 // Page is one Markdown note.
@@ -28,7 +29,7 @@ type Page struct {
 	Slug        string         // e.g. "foo/bar"; "" for the home page
 	URL         string         // e.g. "/foo/bar/", including the base URL
 	Title       string         // frontmatter title, else the file name
-	Tags        []string       // frontmatter tags
+	Tags        []*Tag         // frontmatter tags, as nodes of the tag tree
 	Aliases     []string       // frontmatter aliases
 	Date        time.Time      // frontmatter date (zero if absent)
 	Draft       bool           // frontmatter draft
@@ -37,8 +38,9 @@ type Page struct {
 	Links       []*Page        // pages this page links to (deduplicated)
 	Backlinks   []*Page        // pages that link to this page, sorted by title
 
-	raw  []byte // Markdown body, frontmatter removed
-	home bool   // content/index.md
+	raw      []byte   // Markdown body, frontmatter removed
+	tagNames []string // frontmatter tags as written
+	home     bool     // content/index.md
 }
 
 // IsHome reports whether this page is the site's home page (content/index.md).
@@ -166,7 +168,7 @@ func loadPage(contentDir, rel, baseURL string) (*Page, error) {
 	if s, ok := fm["title"].(string); ok && s != "" {
 		p.Title = s
 	}
-	p.Tags = stringList(fm["tags"])
+	p.tagNames = stringList(fm["tags"])
 	p.Aliases = stringList(fm["aliases"])
 	p.Date = parseDate(fm["date"])
 	p.Draft, _ = fm["draft"].(bool)
@@ -178,9 +180,14 @@ func loadPage(contentDir, rel, baseURL string) (*Page, error) {
 // home page may have the empty slug; any other page whose slug is empty (a
 // name made only of punctuation or emoji) or already taken gets a numbered
 // one, and a warning is logged. Pages keep their source order, so the first
-// one keeps its slug.
-func uniqueSlugs(pages []*Page, baseURL string, warn func(string, ...any)) {
+// one keeps its slug. Slugs in reserved (the tag pages) are never given to a
+// note.
+func uniqueSlugs(pages []*Page, reserved []string, baseURL string, warn func(string, ...any)) {
 	taken := map[string]*Page{}
+	generated := &Page{} // marks a slug used by a generated page
+	for _, s := range reserved {
+		taken[s] = generated
+	}
 	for _, p := range pages {
 		if p.home {
 			taken[""] = p
@@ -199,7 +206,10 @@ func uniqueSlugs(pages []*Page, baseURL string, warn func(string, ...any)) {
 			slug = fmt.Sprintf("%s-%d", base, n)
 		}
 		if slug != p.Slug {
-			if other := taken[p.Slug]; other != nil {
+			if other := taken[p.Slug]; other == generated {
+				warn("%s maps to URL %s, which is used by a tag page; it is published at %s instead",
+					p.Source, pageURL(baseURL, p.Slug), pageURL(baseURL, slug))
+			} else if other != nil {
 				warn("%s and %s both map to URL %s; %s is published at %s instead",
 					other.Source, p.Source, pageURL(baseURL, p.Slug), p.Source, pageURL(baseURL, slug))
 			} else {

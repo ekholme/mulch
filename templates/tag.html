@@ -1,0 +1,18 @@
+{{ define "title" }}#{{ .Tag.Name }} · {{ .Site.Title }}{{ end }}
+{{ define "main" }}
+<article>
+  <header>
+    <p class="meta breadcrumbs"><a href="{{ .Site.BaseURL }}/tags/">Tags</a>{{ range .Tag.Ancestors }} / <a href="{{ .URL }}">#{{ .Name }}</a>{{ end }}</p>
+    <h1>#{{ .Tag.Name }}</h1>
+  </header>
+  {{ range .Tag.Subtree }}{{ if .Pages }}
+  <section class="tag-section" id="{{ .Slug }}">
+    <h2><a class="tag" href="{{ .URL }}">#{{ .Name }}</a></h2>
+    <ul>
+      {{ range .Pages }}<li><a href="{{ .URL }}">{{ .Title }}</a></li>
+      {{ end }}
+    </ul>
+  </section>
+  {{ end }}{{ end }}
+</article>
+{{ end }}

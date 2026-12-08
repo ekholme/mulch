@@ -5,7 +5,8 @@ digital gardens, written in Go.
 
 `mulch` reads a folder of Markdown notes and emits a plain folder of static HTML
 you can host anywhere. It is intentionally small: Markdown parsing, `[[wikilinks]]`,
-and Go `html/template` rendering, with no client-side framework by default.
+and Go `html/template` rendering, with no client-side framework (one small
+script powers search).
 
 ## Status
 
@@ -73,11 +74,23 @@ Flags (both commands):
 - Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`. A note
   whose frontmatter is not valid YAML is skipped with a warning.
 - Every note gets a "Linked from" (backlinks) section.
+- Tags: frontmatter `tags` (with or without `#`) link to tag pages under
+  `/tags/`. Nested tags work as in Obsidian: `baking/sourdough` also creates
+  `#baking`. A tag page lists its own notes, then a section for each nested
+  tag; clicking `#baking/sourdough` on a note opens the `#baking` page at its
+  sourdough section. `/tags/` lists every tag as a tree. Tags match
+  case-insensitively. A note whose URL would clash with a tag page is moved
+  (`tags-2`) with a warning.
+- Search: a search box in the header filters every note by title, tags and
+  text as you type (`/` focuses it; arrows and Enter pick a result). The build
+  writes the index to `search.json`, and `search.js` (the only JavaScript
+  mulch ships) loads it the first time the box is used. Without JavaScript the
+  box is hidden.
 
 ### Customizing
 
-The default templates (`base.html`, `page.html`, `index.html`, `404.html`) and
-`style.css` are built into the binary. To override one, put a file with the
+The default templates (`base.html`, `page.html`, `index.html`, `404.html`,
+`tags.html`, `tag.html`), `style.css` and `search.js` are built into the binary. To override one, put a file with the
 same name in a `templates/` or `static/` folder next to your content folder.
 See [`templates/`](templates) for the data each template receives.
 

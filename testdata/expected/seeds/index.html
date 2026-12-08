@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Seeds · Sample Garden</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/search.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <a class="site-title" href="/">Sample Garden</a>
+    <nav class="site-nav">
+      <a href="/tags/">Tags</a>
+      <form class="search" role="search" data-index="/search.json" hidden>
+        <input type="search" placeholder="Search" aria-label="Search notes" autocomplete="off">
+        <ul class="search-results" hidden></ul>
+      </form>
+    </nav>
   </header>
   <main>
     
@@ -18,7 +26,7 @@
     
     <p class="meta">
       <time datetime="2026-09-01">September 1, 2026</time>
-      <span class="tag">#gardening</span> <span class="tag">#basics</span> 
+      <a class="tag" href="/tags/gardening/">#gardening</a> <a class="tag" href="/tags/basics/">#basics</a> 
     </p>
     
   </header>

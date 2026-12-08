@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ block "title" . }}{{ if and .Page (not .Page.IsHome) }}{{ .Page.Title }} · {{ end }}{{ .Site.Title }}{{ end }}</title>
   <link rel="stylesheet" href="{{ .Site.BaseURL }}/style.css">
+  <script src="{{ .Site.BaseURL }}/search.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <a class="site-title" href="{{ .Site.BaseURL }}/">{{ .Site.Title }}</a>
+    <nav class="site-nav">
+      {{ if .Site.Tags }}<a href="{{ .Site.BaseURL }}/tags/">Tags</a>{{ end }}
+      <form class="search" role="search" data-index="{{ .Site.BaseURL }}/search.json" hidden>
+        <input type="search" placeholder="Search" aria-label="Search notes" autocomplete="off">
+        <ul class="search-results" hidden></ul>
+      </form>
+    </nav>
   </header>
   <main>
     {{ block "main" . }}{{ end }}

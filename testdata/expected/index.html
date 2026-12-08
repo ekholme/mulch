@@ -5,10 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sample Garden</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/search.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <a class="site-title" href="/">Sample Garden</a>
+    <nav class="site-nav">
+      <a href="/tags/">Tags</a>
+      <form class="search" role="search" data-index="/search.json" hidden>
+        <input type="search" placeholder="Search" aria-label="Search notes" autocomplete="off">
+        <ul class="search-results" hidden></ul>
+      </form>
+    </nav>
   </header>
   <main>
     
@@ -21,10 +29,12 @@
 <section class="all-notes">
   <h2>All notes</h2>
   <ul>
+    <li><a href="/baking/bread/">Bread</a></li>
     <li><a href="/notes/caf%c3%a9/">Café Notes</a></li>
     <li><a href="/notes/composting/">Composting</a></li>
     <li><a href="/notes/ratios/">Ratios</a></li>
     <li><a href="/seeds/">Seeds</a></li>
+    <li><a href="/baking/sourdough/">Sourdough</a></li>
     <li><a href="/note/">🌱</a></li>
     
   </ul>

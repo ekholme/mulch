@@ -42,11 +42,69 @@ a:hover { text-decoration-thickness: 2px; }
 h1, h2, h3, h4 { line-height: 1.25; margin: 2rem 0 0.75rem; }
 h1 { font-size: 2rem; margin-top: 0; }
 
-.site-header { margin-bottom: 2.5rem; }
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 2.5rem;
+}
 .site-title { color: var(--fg); font-weight: bold; text-decoration: none; }
+.site-nav { display: flex; align-items: center; gap: 1.25rem; font-size: 0.9rem; }
+
+/* Search: shown only when search.js runs. */
+.search { position: relative; }
+.search[hidden] { display: none; }
+.search input {
+  width: 14rem;
+  max-width: 100%;
+  padding: 0.3rem 0.6rem;
+  font: inherit;
+  color: var(--fg);
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.search-results {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  width: min(26rem, 90vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+}
+.search-results a {
+  display: block;
+  padding: 0.4rem 0.75rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+.search-results a:hover, .search-results a.active { background: var(--code-bg); }
+.search-results strong { display: block; color: var(--accent); }
+.search-results span { display: block; color: var(--muted); font-size: 0.85em; line-height: 1.4; }
+.search-empty { padding: 0.4rem 0.75rem; color: var(--muted); }
 
 .meta { color: var(--muted); font-size: 0.9rem; margin-top: -0.25rem; }
-.tag { margin-right: 0.5rem; }
+.tag { margin-right: 0.5rem; text-decoration: none; }
+a.tag:hover { text-decoration: underline; }
+
+.tag-tree { list-style: none; padding-left: 0; }
+.tag-tree .tag-tree { padding-left: 1.5rem; }
+.tag-tree li { margin: 0.2rem 0; }
+.count { color: var(--muted); font-size: 0.85em; }
+.tag-section { scroll-margin-top: 1rem; }
+.tag-section h2 { font-size: 1.15rem; }
+.tag-section:target h2 a { text-decoration: underline; text-decoration-thickness: 2px; }
+.breadcrumbs { margin-bottom: 0.5rem; }
 
 .broken-link {
   color: var(--broken);

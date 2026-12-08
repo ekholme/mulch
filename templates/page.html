@@ -5,7 +5,7 @@
     {{ if or (not .Page.Date.IsZero) .Page.Tags }}
     <p class="meta">
       {{ if not .Page.Date.IsZero }}<time datetime="{{ .Page.Date.Format "2006-01-02" }}">{{ .Page.Date.Format "January 2, 2006" }}</time>{{ end }}
-      {{ range .Page.Tags }}<span class="tag">#{{ . }}</span> {{ end }}
+      {{ range .Page.Tags }}<a class="tag" href="{{ .SectionURL }}">#{{ .Name }}</a> {{ end }}
     </p>
     {{ end }}
   </header>
