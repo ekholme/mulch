@@ -1,6 +1,7 @@
 ---
 tags: [gardening, basics]
 date: 2026-09-01
+last_updated: 2026-11-15
 aliases:
   - seed
 ---

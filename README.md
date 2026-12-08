@@ -71,8 +71,21 @@ Flags (both commands):
   later equations in the same note. Invalid TeX is reported and shown as code.
 - `![[image.png]]` embeds an image from anywhere in the content folder. Other
   files in the content folder are copied to the output unchanged.
-- Frontmatter: `title`, `tags`, `aliases`, `date`, `draft`, `slug`. A note
-  whose frontmatter is not valid YAML is skipped with a warning.
+- Frontmatter: `title`, `tags`, `aliases`, `date`, `last_updated`, `draft`,
+  `slug`. A note whose frontmatter is not valid YAML is skipped with a warning.
+- Every note shows when it was last updated: its `last_updated` date if set;
+  otherwise, if the content folder is in a git repository, the date of the
+  note's last commit; otherwise (or if the note has uncommitted changes) the
+  file's modification time. To deploy from CI, fetch the full history, or
+  every note shows the same date. A shallow clone is detected and reported.
+  With GitHub Actions:
+
+  ```yaml
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0      # full history, for commit dates
+      filter: blob:none   # but skip old file contents, which aren't needed
+  ```
 - Every note gets a "Linked from" (backlinks) section.
 - Tags: frontmatter `tags` (with or without `#`) link to tag pages under
   `/tags/`. Nested tags work as in Obsidian: `baking/sourdough` also creates

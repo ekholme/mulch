@@ -32,6 +32,7 @@ type Page struct {
 	Tags        []*Tag         // frontmatter tags, as nodes of the tag tree
 	Aliases     []string       // frontmatter aliases
 	Date        time.Time      // frontmatter date (zero if absent)
+	Updated     time.Time      // frontmatter last_updated, else last commit, else file modification time
 	Draft       bool           // frontmatter draft
 	Frontmatter map[string]any // the raw frontmatter
 	Body        template.HTML  // rendered HTML
@@ -171,6 +172,7 @@ func loadPage(contentDir, rel, baseURL string) (*Page, error) {
 	p.tagNames = stringList(fm["tags"])
 	p.Aliases = stringList(fm["aliases"])
 	p.Date = parseDate(fm["date"])
+	p.Updated = parseDate(fm["last_updated"])
 	p.Draft, _ = fm["draft"].(bool)
 	p.URL = pageURL(baseURL, p.Slug)
 	return p, nil

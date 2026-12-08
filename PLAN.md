@@ -35,6 +35,7 @@ and client-side search were deferred from v1 and have since been added; see
 | Styling       | One hand-written `static/style.css`                 | No CSS build step |
 | CLI           | stdlib `flag` + `os.Args` subcommand switch         | No CLI framework needed for two commands |
 | htmx          | Not used                                            | Search is a ~150-line plain script over a build-time JSON index (§12) |
+| Last updated  | `last_updated` frontmatter, else one `git log` over the content dir, else file mtime | CI clones reset mtimes; one `git log` pass costs milliseconds; runs the `git` binary if present (no Go dependency) and is skipped silently without it |
 | Math          | `github.com/wyatt915/treeblood`: LaTeX → MathML at build time | Browsers render MathML natively, so math needs no JavaScript (KaTeX/MathJax were the alternative). Pure Go, no transitive deps |
 
 Total runtime dependencies: **three** (`goldmark`, `yaml.v3`, and `treeblood`

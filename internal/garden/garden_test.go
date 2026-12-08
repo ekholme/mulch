@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -256,8 +257,26 @@ func TestGolden(t *testing.T) {
 	out := t.TempDir()
 	var log bytes.Buffer
 
+	// Build from a copy whose files all have the same modification time: a
+	// checkout sets them to whenever it happened, and notes without
+	// last_updated show that time.
+	content := filepath.Join(t.TempDir(), "content")
+	if err := os.CopyFS(content, os.DirFS(filepath.Join(root, "testdata", "garden", "content"))); err != nil {
+		t.Fatal(err)
+	}
+	mtime := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	err := filepath.WalkDir(content, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(p, mtime, mtime)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	stats, err := Build(Config{
-		ContentDir: filepath.Join(root, "testdata", "garden", "content"),
+		ContentDir: content,
 		OutDir:     out,
 		Templates:  os.DirFS(filepath.Join(root, "templates")),
 		Static:     os.DirFS(filepath.Join(root, "static")),
@@ -327,4 +346,84 @@ func readTree(t *testing.T, dir string) map[string][]byte {
 		t.Fatal(err)
 	}
 	return files
+}
+
+func TestGitDates(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	repo := t.TempDir()
+	run := func(dir string, env []string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		cmd.Env = append(os.Environ(), env...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	write := func(name, text string) {
+		t.Helper()
+		p := filepath.Join(repo, "content", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := func(sec int64) []string {
+		d := fmt.Sprintf("@%d +0000", sec)
+		return []string{"GIT_AUTHOR_DATE=" + d, "GIT_COMMITTER_DATE=" + d}
+	}
+
+	run(repo, nil, "init", "-q")
+	write("Old.md", "old")
+	write("sub/Café.md", "first")
+	write("Edited.md", "x")
+	write("../outside.md", "not content")
+	run(repo, at(1700000000), "add", ".")
+	run(repo, at(1700000000), "commit", "-qm", "one")
+	write("sub/Café.md", "second")
+	run(repo, at(1800000000), "commit", "-qam", "two")
+	write("Edited.md", "uncommitted")
+	write("New.md", "untracked")
+
+	var warnings []string
+	warn := func(f string, a ...any) { warnings = append(warnings, fmt.Sprintf(f, a...)) }
+	dates := gitDates(filepath.Join(repo, "content"), warn)
+	want := map[string]time.Time{
+		"Old.md":      time.Unix(1700000000, 0),
+		"sub/Café.md": time.Unix(1800000000, 0),
+	}
+	if !reflect.DeepEqual(dates, want) {
+		t.Errorf("dates = %v, want %v", dates, want)
+	}
+
+	// Pages get the commit date, else the file's modification time.
+	mtime := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(repo, "content", "New.md"), mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	cafe := &Page{Source: "sub/Café.md"}
+	fresh := &Page{Source: "New.md"}
+	set := &Page{Source: "Old.md", Updated: mtime}
+	if err := setUpdated([]*Page{cafe, fresh, set}, filepath.Join(repo, "content"), warn); err != nil {
+		t.Fatal(err)
+	}
+	if !cafe.Updated.Equal(time.Unix(1800000000, 0)) || !fresh.Updated.Equal(mtime) || !set.Updated.Equal(mtime) {
+		t.Errorf("updated = %v, %v, %v", cafe.Updated, fresh.Updated, set.Updated)
+	}
+
+	if d := gitDates(t.TempDir(), warn); d != nil || len(warnings) != 0 {
+		t.Errorf("outside a repository: dates = %v, warnings = %q", d, warnings)
+	}
+
+	shallow := t.TempDir()
+	run(shallow, nil, "clone", "-q", "--depth", "1", "file://"+repo, ".")
+	if d := gitDates(filepath.Join(shallow, "content"), warn); d != nil {
+		t.Errorf("shallow clone: dates = %v, want nil", d)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "shallow") {
+		t.Errorf("warnings = %q, want one about the shallow clone", warnings)
+	}
 }

@@ -112,6 +112,9 @@ func Build(cfg Config) (Stats, error) {
 		}
 		pages = append(pages, p)
 	}
+	if err := setUpdated(pages, cfg.ContentDir, warn); err != nil {
+		return stats, err
+	}
 	assets := make([]asset, len(assetFiles))
 	for i, rel := range assetFiles {
 		assets[i] = asset{Source: filepath.ToSlash(rel), URL: assetURL(cfg.BaseURL, rel)}
@@ -238,6 +241,34 @@ func Build(cfg Config) (Stats, error) {
 	}
 	stats.Duration = time.Since(start)
 	return stats, nil
+}
+
+// setUpdated fills in Updated for pages without last_updated: the date of the
+// file's last commit, or its modification time if it is not committed (or the
+// content is not in git).
+func setUpdated(pages []*Page, contentDir string, warn func(string, ...any)) error {
+	var committed map[string]time.Time
+	for _, p := range pages {
+		if !p.Updated.IsZero() {
+			continue
+		}
+		if committed == nil {
+			committed = gitDates(contentDir, warn)
+			if committed == nil {
+				committed = map[string]time.Time{} // don't run git again
+			}
+		}
+		if t, ok := committed[p.Source]; ok {
+			p.Updated = t
+			continue
+		}
+		info, err := os.Stat(filepath.Join(contentDir, filepath.FromSlash(p.Source)))
+		if err != nil {
+			return err
+		}
+		p.Updated = info.ModTime()
+	}
+	return nil
 }
 
 // normalizeBaseURL turns "garden", "/garden/" or "https://x.org/garden/" into a
