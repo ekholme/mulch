@@ -264,6 +264,12 @@ func TestGolden(t *testing.T) {
 	if err := os.CopyFS(content, os.DirFS(filepath.Join(root, "testdata", "garden", "content"))); err != nil {
 		t.Fatal(err)
 	}
+	// A note whose file name has nothing to slugify, so it is published at
+	// /note/. It is written here rather than kept in testdata because the Go
+	// module proxy rejects emoji in file names, which breaks `go install`.
+	if err := os.WriteFile(filepath.Join(content, "🌱.md"), []byte("Only an emoji in the file name. Back to [[Seeds]].\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	mtime := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	err := filepath.WalkDir(content, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
